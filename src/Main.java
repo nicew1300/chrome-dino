@@ -10,7 +10,7 @@ public class Main extends PApplet {
     boolean gameOver = false; // when collision happens
     int score = 0;
     int bestScore = 0;
-    float worldSpeed = 6;
+    float worldSpeed = 10.0f; // how fast the world moves left, starts at 10 and increases over time
     int spawnCountdownFrames = 20;
 
     public static void main(String[] args) {
@@ -104,17 +104,14 @@ public class Main extends PApplet {
             sprite = cactusSprites[spriteIndex]; 
             
 
-            float scale = random(0.75f, 1.25f); // 75% to 125% of original size
+            float scale = random(0.8f, 1.5f); // 75% to 125% of original size
 
-            if (spriteIndex != 2 && spriteIndex != 3) { 
-                w = 35 * scale; // 35 is the original width
-                h = 55 * scale; // 55 is the original height
-            } else if (spriteIndex == 3) {
-                w = 55 * scale;
-                h = 35;
+            if (spriteIndex == 0 || spriteIndex == 1) {
+                w = 50 * scale;
+                h = 60 * scale;
             } else {
-                w = 45 * scale;
-                h = 35;
+                w = 70; // no scaling for wide cactuses, they look weird when scaled
+                h = 50 * scale;
             }
             
 
@@ -179,7 +176,7 @@ public class Main extends PApplet {
     public void resetGame() {
         gameOver = false;
         score = 0;
-        worldSpeed = 6;
+        worldSpeed = 10.0f;
         spawnCountdownFrames = (int) random(1, 90);
 
         player.y = player.startY;
@@ -197,7 +194,7 @@ public class Main extends PApplet {
         score += 1;
 
         // slowly increase game speed
-        worldSpeed += 0.0150f;
+        worldSpeed += 0.0100f;
 
         // spawn system: when no cactus is active, wait random time, then spawn
         if (!cactus.active) {
@@ -228,6 +225,7 @@ public class Main extends PApplet {
         textAlign(RIGHT, TOP);
         text("Score: " + (score / 6), width - 20, 15);
         text("Best: " + (bestScore / 6), width - 20, 40);
+        text("Speed: " + String.format("%.2f", worldSpeed), width - 20, 65);
     }
 
     public void drawGameOverScreen() {
