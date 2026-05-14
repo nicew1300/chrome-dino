@@ -6,6 +6,7 @@ public class Main extends PApplet {
     // first values of everything
     Player player;
     Cactus cactus;
+    Cactus cactus2; // second cactus for spawning when speed is low
     PImage[] cactusSprites; // array of cactus images
     boolean gameOver = false; // when collision happens
     int score = 0;
@@ -39,14 +40,16 @@ public class Main extends PApplet {
         float yVelocity = 0; // current vertical speed
         float jumpStrength = 15; // how strong jump is when started
         boolean isJumping = false;
+        boolean isDucking = false;
 
         public void startJump() {
+            // we make yVelocity negative jumpStrength because - is going up
+            // in applyGravityAndMove() we then use this yVelocity to move the player up, while gravity slowly reduces it
             yVelocity = -jumpStrength;
             isJumping = true;
         }
 
         public void applyGravityAndMove() {
-            // when yVelocity is 0 or positive, the player is falling down
             // when yVelocity is negative, the player is moving up
             // when yVelocity is positive, the player is moving down
             yVelocity += gravity; // upward speed decreases by gravity
@@ -70,10 +73,30 @@ public class Main extends PApplet {
             }
             return false;
         }
+
+        public void duck() {
+            isDucking = true;
+        }
+
+        public boolean checkForDuck() {
+            // Crouch if down arrow is pressed or held
+            boolean crouchPressed = keyPressed && keyCode == DOWN;
+            
+            if (crouchPressed) {
+                return true;
+            }
+            return false;
+        }
         
         public void updateEveryFrame() {
             if (checkForJump() == true) {
                 startJump();
+            }
+
+            if (checkForDuck() == true) {
+                duck();
+            } else {
+                isDucking = false;
             }
 
             applyGravityAndMove();
@@ -93,6 +116,7 @@ public class Main extends PApplet {
         float w;
         float h;
         boolean active = false;
+        boolean anotherSpawned = false;
 
         public void spawn() {
             active = true;
@@ -162,6 +186,7 @@ public class Main extends PApplet {
     public void setup() {
         player = new Player(100, 200);
         cactus = new Cactus();
+        cactus2 = new Cactus();
 
         // load cactus sprites into the array
         cactusSprites = new PImage[4];
@@ -184,6 +209,7 @@ public class Main extends PApplet {
         player.isJumping = false;
 
         cactus.active = false;
+        cactus2.active = false;
     }
 
     // main logic of the game, runs every frame when not game over
@@ -208,10 +234,16 @@ public class Main extends PApplet {
             }
         }
 
-        // move the cactus and check for collision
-        cactus.update();
+        // spawn a second cactus if speed is low and first one is behind player
+        if (!cactus2.active && cactus.active && worldSpeed < 20.0f && cactus.x + cactus.w < player.x) {
+            cactus2.spawn();
+        }
 
-        if (cactus.collidesWithPlayer()) {
+        // move both cacti and check for collision
+        cactus.update();
+        cactus2.update();
+
+        if (cactus.collidesWithPlayer() || cactus2.collidesWithPlayer()) {
             gameOver = true;
             if (score > bestScore) {
                 bestScore = score;
@@ -223,8 +255,10 @@ public class Main extends PApplet {
         
         fill(0);
         textAlign(RIGHT, TOP);
+        // why divide by 6? because score increases by 1 every frame, and there are 60 frames in a second, so dividing by 6 gives us a score that increases by 10 every second, which is more readable
         text("Score: " + (score / 6), width - 20, 15);
         text("Best: " + (bestScore / 6), width - 20, 40);
+        // format "%.2f" means 2 decimal places for the speed
         text("Speed: " + String.format("%.2f", worldSpeed), width - 20, 65);
     }
 
@@ -260,6 +294,7 @@ public class Main extends PApplet {
         }
 
         cactus.display();
+        cactus2.display();
         player.display();
         drawHud();
 
