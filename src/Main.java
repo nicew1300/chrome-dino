@@ -13,6 +13,7 @@ public class Main extends PApplet {
     int bestScore = 0;
     float worldSpeed = 10.0f; // how fast the world moves left, starts at 10 and increases over time
     int spawnCountdownFrames = 20;
+    boolean downArrowHeld = false;
 
     public static void main(String[] args) {
         PApplet.main(Main.class);
@@ -74,29 +75,26 @@ public class Main extends PApplet {
             return false;
         }
 
-        public void duck() {
-            isDucking = true;
-        }
-
         public boolean checkForDuck() {
-            // Crouch if down arrow is pressed or held
-            boolean crouchPressed = keyPressed && keyCode == DOWN;
-            
-            if (crouchPressed) {
-                return true;
-            }
-            return false;
+            return downArrowHeld;
         }
         
         public void updateEveryFrame() {
+            boolean duckHeld = checkForDuck();
+
             if (checkForJump() == true) {
                 startJump();
             }
 
-            if (checkForDuck() == true) {
-                duck();
+            isDucking = duckHeld;
+            // if duck is held and player is in the air, increase gravity to fall faster, otherwise normal gravity op
+            if (duckHeld && y < startY) {
+                gravity = 1.5f;
+                jumpStrength = 12.0f; // reduce jump strength when ducking to prevent super high jumps
+                yVelocity += 0.5f; // add extra downward speed immediately when ducking in the air for snappier feel
             } else {
-                isDucking = false;
+                gravity = 0.85f;
+                jumpStrength = 15.0f; // reset jump strength when not ducking
             }
 
             applyGravityAndMove();
@@ -135,7 +133,7 @@ public class Main extends PApplet {
                 h = 60 * scale;
             } else {
                 w = 70; // no scaling for wide cactuses, they look weird when scaled
-                h = 50 * scale;
+                h = 40 * scale;
             }
             
 
@@ -202,7 +200,9 @@ public class Main extends PApplet {
         gameOver = false;
         score = 0;
         worldSpeed = 10.0f;
-        spawnCountdownFrames = (int) random(1, 90);
+        player.isDucking = false;
+        downArrowHeld = false;
+        spawnCountdownFrames = (int) random(10, 90);
 
         player.y = player.startY;
         player.yVelocity = 0;
@@ -230,7 +230,7 @@ public class Main extends PApplet {
                 cactus.spawn();
 
                 // reset countdown to a new random value for the next spawn
-                spawnCountdownFrames = (int) random(1, 90);
+                spawnCountdownFrames = (int) random(10, 90);
             }
         }
 
@@ -277,6 +277,20 @@ public class Main extends PApplet {
 
     public boolean restartPressed() {
         return keyPressed && key == 'b';
+    }
+
+    // when something is pressed, if its the down arrow, set downArrowHeld to true
+    public void keyPressed() {
+        if (key == CODED && keyCode == DOWN) {
+            downArrowHeld = true;
+        }
+    }
+
+    // when something is released, if its the down arrow, set downArrowHeld to false
+    public void keyReleased() {
+        if (key == CODED && keyCode == DOWN) {
+            downArrowHeld = false;
+        }
     }
 
     public void draw() {
