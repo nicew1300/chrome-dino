@@ -7,12 +7,14 @@ public class Main extends PApplet {
     Player player;
     Cactus cactus;
     Cactus cactus2; // second cactus for spawning when speed is low
+    Bird bird;
     PImage[] cactusSprites; // array of cactus images
     boolean gameOver = false; // when collision happens
     int score = 0;
     int bestScore = 0;
     float worldSpeed = 10.0f; // how fast the world moves left, starts at 10 and increases over time
-    int spawnCountdownFrames = 20;
+    int cactusSpawnCountdownFrames = 20;
+    int birdSpawnCountdownFrames = 150;
     boolean downArrowHeld = false;
 
     public static void main(String[] args) {
@@ -29,11 +31,13 @@ public class Main extends PApplet {
             this.startY = startY;
             this.y = startY; // first position, on the ground
             this.dinoSprite = loadImage("./images/dino.png");
+            this.dinoDuckedSprite = loadImage("./images/dino-ducked.png");
         }
         
         // dino sprite
         
         PImage dinoSprite;
+        PImage dinoDuckedSprite;
         float x;
         float y;
         float startY;
@@ -69,7 +73,7 @@ public class Main extends PApplet {
             boolean jumpPressed = (keyPressed && key == ' ') || mousePressed;
             boolean onGround = (y >= startY);
             
-            if (jumpPressed && onGround && !isJumping) {
+            if (jumpPressed && onGround && !isJumping && !isDucking) {
                 return true;
             }
             return false;
@@ -91,7 +95,7 @@ public class Main extends PApplet {
             if (duckHeld && y < startY) {
                 gravity = 1.5f;
                 jumpStrength = 12.0f; // reduce jump strength when ducking to prevent super high jumps
-                yVelocity += 0.5f; // add extra downward speed immediately when ducking in the air for snappier feel
+                yVelocity += 1.0f; // add extra downward speed immediately when ducking in the air for snappier feel
             } else {
                 gravity = 0.85f;
                 jumpStrength = 15.0f; // reset jump strength when not ducking
@@ -101,7 +105,12 @@ public class Main extends PApplet {
         }
 
         public void display() {
-            image(dinoSprite, x, y, 50, 50);
+            if (!isDucking) {
+                image(dinoSprite, x, y, 50, 50);
+            } else {
+                // y + 25 because crouch sprite is 25 tall vs 50 tall standing, so shift down by the difference to align feet
+                image(dinoDuckedSprite, x, y + 25, 50, 25);
+            }
         }
     }
 
@@ -165,7 +174,12 @@ public class Main extends PApplet {
             float py = player.y; // player top edge
             // player is a 50x50 square
             float pw = 50; // player width
-            float ph = 50; // player height
+            float ph; // player height, depends on ducking
+            if (player.isDucking) {;
+                ph = 26; // crouch sprite is 25px tall, but we add 1 pixel to make collision more forgiving when ducking
+            } else {
+                ph = 50; // player height
+            }
 
             boolean overlapX = px < x + w && px + pw > x;
             boolean overlapY = py < y + h && py + ph > y;
@@ -181,10 +195,91 @@ public class Main extends PApplet {
         }
     }
     
+    public class Bird {
+        PImage sprite1;
+        PImage sprite2;
+        PImage currentSprite; // which image is currently showing
+        float x;
+        float y; 
+        float w = 90;
+        float h = 80;
+        boolean active = false;
+        int wingFrameCounter = 0; // counts frames for wing flapping animation
+        
+        public void spawn() {
+            active = true;
+            x = width + 20; // starts off right edge
+            float groundFeetY = player.startY + 10; // player's startY is top of player, add 50 to get feet level
+            y = groundFeetY - h;
+            
+            sprite1 = loadImage("./images/bird.png");
+            sprite2 = loadImage("./images/bird1.png");
+            currentSprite = sprite1;
+            wingFrameCounter = 0;
+
+        }
+        
+        public void update() {
+            if (!active) {
+                return;
+            }
+            
+            x -= worldSpeed;
+            
+            // Wing flapping: toggle sprite every 30 frames (0.5 seconds at 60fps)
+            wingFrameCounter++;
+            if (wingFrameCounter >= 30) {
+                if (currentSprite == sprite1) {
+                    currentSprite = sprite2;
+                } else {
+                    currentSprite = sprite1;
+                }
+                wingFrameCounter = 0;
+            }
+            
+            // Deactivate if off screen
+            if (x + w < 0) {
+                active = false;
+            }
+        }
+        
+        public boolean collidesWithPlayer() {
+            if (!active) {
+                return false;
+            }
+            
+            float px = player.x;
+            float pw = 50;
+            
+            // Calculate player's actual displayed bounds accounting for crouch
+            float py;
+            float ph;
+            if (player.isDucking) {
+                py = player.y + 24; // crouch sprite is 25px tall, so we add 24 to get the top edge of the crouching player (1 pixel is the overlap between standing and crouching sprites)
+                ph = 26; // crouch sprite is 25px tall, but we add 1 pixel to make collision more forgiving when ducking
+            } else {
+                py = player.y;
+                ph = 50;
+            }
+            
+            boolean overlapX = px < x + w && px + pw > x;
+            boolean overlapY = py < y + h && py + ph > y;
+            
+            return overlapX && overlapY;
+        }
+        
+        public void display() {
+            if (active) {
+                image(currentSprite, x, y, w, h);
+            }
+        }
+    }
+    
     public void setup() {
         player = new Player(100, 200);
         cactus = new Cactus();
         cactus2 = new Cactus();
+        bird = new Bird();
 
         // load cactus sprites into the array
         cactusSprites = new PImage[4];
@@ -202,14 +297,17 @@ public class Main extends PApplet {
         worldSpeed = 10.0f;
         player.isDucking = false;
         downArrowHeld = false;
-        spawnCountdownFrames = (int) random(10, 90);
+        cactusSpawnCountdownFrames = (int) random(20, 60);
+        birdSpawnCountdownFrames = (int) random(60, 100);
 
         player.y = player.startY;
         player.yVelocity = 0;
         player.isJumping = false;
+        player.isDucking = false;
 
         cactus.active = false;
         cactus2.active = false;
+        bird.active = false;
     }
 
     // main logic of the game, runs every frame when not game over
@@ -217,33 +315,60 @@ public class Main extends PApplet {
         player.updateEveryFrame();
 
         // score grows each frame while alive
-        score += 1;
+        score += 2;
 
         // slowly increase game speed
-        worldSpeed += 0.0100f;
+        worldSpeed += 0.0050f;
 
         // spawn system: when no cactus is active, wait random time, then spawn
         if (!cactus.active) {
-            // countdown decreases by 1 every frame
-            spawnCountdownFrames -= 1;
-            if (spawnCountdownFrames <= 0) {
-                cactus.spawn();
+            cactusSpawnCountdownFrames -= 1; // countdown decreases by 1 every frame
 
-                // reset countdown to a new random value for the next spawn
-                spawnCountdownFrames = (int) random(10, 90);
+            if (cactusSpawnCountdownFrames <= 0) {
+                boolean birdNearby = (bird.active && bird.x + bird.w > width - 400);
+                if (!birdNearby) {
+                    cactus.spawn();
+                    cactusSpawnCountdownFrames = (int) random(20, 60);
+                } else {
+                    // delay a short time and try again to avoid overlap
+                    cactusSpawnCountdownFrames = 30;
+                }
             }
         }
 
         // spawn a second cactus if speed is low and first one is behind player
-        if (!cactus2.active && cactus.active && worldSpeed < 20.0f && cactus.x + cactus.w < player.x) {
+        if (!cactus2.active && cactus.active && worldSpeed < 15.0f && cactus.x + cactus.w < player.x) {
             cactus2.spawn();
         }
 
         // move both cacti and check for collision
         cactus.update();
         cactus2.update();
+        
+        // spawn and manage birds when speed is high enough
+        if (worldSpeed >= 10.0f) {
+            if (!bird.active) {
+                birdSpawnCountdownFrames -= 1; // countdown decreases by 1 every frame
+                if (birdSpawnCountdownFrames <= 0) {
+                    // dont spawn a bird if a cactus is nearby:
+                    // cactus.x is the top left of the sprite
+                    // width is the canvas width, so width - 400 is 400 pixels to the left of the right edge of the canvas
+                    boolean cactusNearby = (cactus.active && cactus.x + cactus.w > width - 400) || (cactus2 != null && cactus2.active && cactus2.x + cactus2.w > width - 400);
 
-        if (cactus.collidesWithPlayer() || cactus2.collidesWithPlayer()) {
+                    if (!cactusNearby) {
+                        bird.spawn();
+                        birdSpawnCountdownFrames = (int) random(50, 80);
+                    } else {
+                        // delay a short time and try again to avoid overlap
+                        birdSpawnCountdownFrames = 30;
+                    }
+                }
+            }
+        }
+        
+        bird.update();
+
+        if (cactus.collidesWithPlayer() || cactus2.collidesWithPlayer() || bird.collidesWithPlayer()) {
             gameOver = true;
             if (score > bestScore) {
                 bestScore = score;
@@ -309,6 +434,7 @@ public class Main extends PApplet {
 
         cactus.display();
         cactus2.display();
+        bird.display();
         player.display();
         drawHud();
 
