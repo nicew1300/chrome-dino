@@ -25,13 +25,17 @@ public class Main extends PApplet {
         size(800, 400);
     }
 
+
+
     public class Player {
         public Player(float x, float startY) {
             this.x = x;
             this.startY = startY;
             this.y = startY; // first position, on the ground
-            this.dinoSprite = loadImage("./images/dino.png");
-            this.dinoDuckedSprite = loadImage("./images/dino-ducked.png");
+            this.dinoSprite = loadImage("images/dino.png");
+            if (this.dinoSprite == null) println("ERROR: dinoSprite failed to load");
+            this.dinoDuckedSprite = loadImage("images/dino-ducked.png");
+            if (this.dinoDuckedSprite == null) println("ERROR: dinoDuckedSprite failed to load");
         }
         
         // dino sprite
@@ -93,9 +97,8 @@ public class Main extends PApplet {
             isDucking = duckHeld;
             // if duck is held and player is in the air, increase gravity to fall faster, otherwise normal gravity op
             if (duckHeld && y < startY) {
-                gravity = 1.5f;
-                jumpStrength = 12.0f; // reduce jump strength when ducking to prevent super high jumps
-                yVelocity += 1.0f; // add extra downward speed immediately when ducking in the air for snappier feel
+                gravity = 2.0f;
+                yVelocity += 2.0f; // add extra downward speed immediately when ducking in the air for snappier feel
             } else {
                 gravity = 0.85f;
                 jumpStrength = 15.0f; // reset jump strength when not ducking
@@ -195,6 +198,8 @@ public class Main extends PApplet {
         }
     }
     
+
+
     public class Bird {
         PImage sprite1;
         PImage sprite2;
@@ -212,8 +217,7 @@ public class Main extends PApplet {
             float groundFeetY = player.startY + 10; // player's startY is top of player, add 50 to get feet level
             y = groundFeetY - h;
             
-            sprite1 = loadImage("./images/bird.png");
-            sprite2 = loadImage("./images/bird1.png");
+            sprite1 = loadImage("images/bird.png");
             currentSprite = sprite1;
             wingFrameCounter = 0;
 
@@ -251,9 +255,9 @@ public class Main extends PApplet {
             float px = player.x;
             float pw = 50;
             
-            // Calculate player's actual displayed bounds accounting for crouch
             float py;
             float ph;
+
             if (player.isDucking) {
                 py = player.y + 24; // crouch sprite is 25px tall, so we add 24 to get the top edge of the crouching player (1 pixel is the overlap between standing and crouching sprites)
                 ph = 26; // crouch sprite is 25px tall, but we add 1 pixel to make collision more forgiving when ducking
@@ -275,18 +279,22 @@ public class Main extends PApplet {
         }
     }
     
+
+
     public void setup() {
         player = new Player(100, 200);
         cactus = new Cactus();
         cactus2 = new Cactus();
         bird = new Bird();
+        // println("Right edge of the screen is: " + (width - 1));
+        // println("Middle of the screen is: " + (width / 2));
 
         // load cactus sprites into the array
         cactusSprites = new PImage[4];
-        cactusSprites[0] = loadImage("./images/cactus.png");
-        cactusSprites[1] = loadImage("./images/cactuss.png");
-        cactusSprites[2] = loadImage("./images/cactusss.png");
-        cactusSprites[3] = loadImage("./images/cactussss.png");
+        cactusSprites[0] = loadImage("images/cactus.png");
+        cactusSprites[1] = loadImage("images/cactuss.png");
+        cactusSprites[2] = loadImage("images/cactusss.png");
+        cactusSprites[3] = loadImage("images/cactussss.png");
 
         textSize(20);
     }
@@ -310,6 +318,8 @@ public class Main extends PApplet {
         bird.active = false;
     }
 
+
+
     // main logic of the game, runs every frame when not game over
     public void updateGameLogic() {
         player.updateEveryFrame();
@@ -318,26 +328,33 @@ public class Main extends PApplet {
         score += 2;
 
         // slowly increase game speed
-        worldSpeed += 0.0050f;
+        worldSpeed += 0.0100f;
 
         // spawn system: when no cactus is active, wait random time, then spawn
+        float birdHitbox = bird.x + bird.w;
+        float cactusHitbox = cactus.x + cactus.w;
+        float cactus2Hitbox = cactus2.x + cactus2.w;
+
+        boolean birdNearby = (bird.active && ((birdHitbox > width - 200) || (birdHitbox > width) || (birdHitbox == width)));
+
+        boolean cactusNearby = (cactus.active && cactusHitbox > width - 200) || (cactus2.active && cactus2.active && cactus2Hitbox > width - 200);
+
         if (!cactus.active) {
             cactusSpawnCountdownFrames -= 1; // countdown decreases by 1 every frame
 
             if (cactusSpawnCountdownFrames <= 0) {
-                boolean birdNearby = (bird.active && bird.x + bird.w > width - 400);
                 if (!birdNearby) {
                     cactus.spawn();
                     cactusSpawnCountdownFrames = (int) random(20, 60);
                 } else {
-                    // delay a short time and try again to avoid overlap
-                    cactusSpawnCountdownFrames = 30;
+                    // println("bird on the left, no cactus spawn");
+                    cactusSpawnCountdownFrames = 20;
                 }
             }
         }
-
+        
         // spawn a second cactus if speed is low and first one is behind player
-        if (!cactus2.active && cactus.active && worldSpeed < 15.0f && cactus.x + cactus.w < player.x) {
+        if (!cactus2.active && cactus.active && worldSpeed < 30.0f && cactus.x + cactus.w < player.x && !birdNearby) {
             cactus2.spawn();
         }
 
@@ -353,14 +370,13 @@ public class Main extends PApplet {
                     // dont spawn a bird if a cactus is nearby:
                     // cactus.x is the top left of the sprite
                     // width is the canvas width, so width - 400 is 400 pixels to the left of the right edge of the canvas
-                    boolean cactusNearby = (cactus.active && cactus.x + cactus.w > width - 400) || (cactus2 != null && cactus2.active && cactus2.x + cactus2.w > width - 400);
-
                     if (!cactusNearby) {
                         bird.spawn();
-                        birdSpawnCountdownFrames = (int) random(50, 80);
+                        birdSpawnCountdownFrames = (int) random(20, 60);
                     } else {
                         // delay a short time and try again to avoid overlap
-                        birdSpawnCountdownFrames = 30;
+                        // println("cactus on the left, no bird spawn");
+                        birdSpawnCountdownFrames = 20;
                     }
                 }
             }
@@ -375,6 +391,8 @@ public class Main extends PApplet {
             }
         }
     }
+
+
 
     public void drawHud() {
         
@@ -404,6 +422,8 @@ public class Main extends PApplet {
         return keyPressed && key == 'b';
     }
 
+
+
     // when something is pressed, if its the down arrow, set downArrowHeld to true
     public void keyPressed() {
         if (key == CODED && keyCode == DOWN) {
@@ -418,9 +438,11 @@ public class Main extends PApplet {
         }
     }
 
+
+
     public void draw() {
         background(255);
-
+        fill(255, 0, 0);
         // Ground line
         stroke(80);
         // draw a line across the screen at the height of the player's feet
